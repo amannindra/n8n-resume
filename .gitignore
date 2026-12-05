@@ -1,0 +1,22 @@
+# secrets / personal data
+.env
+config/candidate_profile.json
+resumes/*
+!resumes/.gitkeep
+*.pdf
+# browser sessions & sensitive captures
+browser-profile/
+chrome-profile/
+sessions/
+captures/
+# benchmark artifacts (synthetic only, but keep repo small)
+bench/results/*
+!bench/results/.gitkeep
+bench/screens/*
+!bench/screens/.gitkeep
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
