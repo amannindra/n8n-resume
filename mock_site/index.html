@@ -214,6 +214,15 @@ if (P.get('dump')) {
     document.body.appendChild(pre);
   }, 300);
 }
+
+// sandbox test hook (?probe=1): window title = form values + element centres in SCREEN px, readable via xdotool
+if (P.get('probe')) setInterval(() => {
+  const vals = {}, at = {};
+  document.querySelectorAll('input,select,textarea').forEach(e => { if (e.id && e.type !== 'file' && e.value) vals[e.id] = e.value; });
+  document.querySelectorAll('[data-t]').forEach(e => { const r = e.getBoundingClientRect(); if (e.offsetParent && r.width) at[e.dataset.t] ??= [Math.round(screenX + r.left + r.width / 2), Math.round(screenY + outerHeight - innerHeight + r.top + r.height / 2)]; });
+  const f = document.getElementById('resume'); 
+  if (document.title !== 'SUBMITTED') document.title = 'IAA:' + JSON.stringify({ vals, at, file: f && f.files[0] ? f.files[0].name : null, sy: Math.round(scrollY) });
+}, 200);
 </script>
 </body>
 </html>

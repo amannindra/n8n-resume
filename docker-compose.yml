@@ -1,0 +1,15 @@
+services:
+  desktop:
+    build: ./sandbox
+    ports: ["127.0.0.1:6080:6080"]   # noVNC viewer, localhost only (8080 is taken on this Mac)
+    shm_size: 1g
+    mem_limit: 2g
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment: { SCREEN_W: "1280", SCREEN_H: "800" }
+    extra_hosts: ["host.docker.internal:host-gateway"]   # Ollama on the Mac
+    volumes:
+      - ./mock_site:/app/mock_site:ro
+      - ./computer:/app/computer:ro
+      - ./tests:/app/tests:ro
+      - ./resumes:/files/resumes:ro
