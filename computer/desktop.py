@@ -41,8 +41,9 @@ def key(k):
 
 
 def scroll(clicks):
-    """clicks > 0 scrolls down, < 0 up."""
-    _run("xdotool", "click", "--repeat", str(abs(clicks)), "--delay", "50", "5" if clicks > 0 else "4")
+    """clicks > 0 scrolls down, < 0 up. Wheel goes to the window under the pointer, so park it mid-screen."""
+    w, h = size()
+    _run("xdotool", "mousemove", str(w // 2), str(h // 2), "click", "--repeat", str(abs(clicks)), "--delay", "50", "5" if clicks > 0 else "4")
 
 
 def titles():

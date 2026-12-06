@@ -6,10 +6,17 @@ services:
     mem_limit: 2g
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    environment: { SCREEN_W: "1280", SCREEN_H: "800" }
+    environment:
+      SCREEN_W: "1280"
+      SCREEN_H: "800"
+      OLLAMA_URL: http://host.docker.internal:11434
+      PYTHONPATH: /app
     extra_hosts: ["host.docker.internal:host-gateway"]   # Ollama on the Mac
     volumes:
       - ./mock_site:/app/mock_site:ro
       - ./computer:/app/computer:ro
+      - ./agent:/app/agent:ro
+      - ./models:/app/models:ro
+      - ./bench:/app/bench:ro
       - ./tests:/app/tests:ro
       - ./resumes:/files/resumes:ro
