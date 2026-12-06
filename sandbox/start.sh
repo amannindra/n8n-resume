@@ -11,4 +11,6 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory /app/mock_site >/dev/nu
 # --no-sandbox: Chromium's own sandbox needs privileges we deliberately drop; the container is the boundary
 chromium --no-sandbox --test-type --user-data-dir=/tmp/profile --no-first-run --disable-dev-shm-usage \
   --window-position=0,0 --window-size=$W,$H "${START_URL:-about:blank}" &
+# task API for n8n; 0.0.0.0 inside the container, published on the Mac's 127.0.0.1 only (see compose)
+cd /app && python3 -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --log-level warning &
 wait

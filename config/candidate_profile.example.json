@@ -1,0 +1,14 @@
+{
+  "first_name": "Alex",
+  "last_name": "Rivera",
+  "email": "alex.rivera@example.com",
+  "phone": "555-010-0199",
+  "university": "Pacific Coast University",
+  "degree": "Bachelor of Science",
+  "major": "Data Science",
+  "graduation": "December 2027",
+  "authorized_to_work_in_us": true,
+  "requires_visa_sponsorship": null,
+  "desired_hourly_compensation": null,
+  "summary": "Data science student with ML internship experience building image-analysis pipelines."
+}

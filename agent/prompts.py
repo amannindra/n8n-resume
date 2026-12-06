@@ -33,3 +33,12 @@ def user_prompt(goal: str, profile: dict, width: int, height: int, history: list
         f"GOAL FOR THIS STEP: {goal}{hist}\n"
         "Return the single next action as JSON."
     )
+
+
+APPLICATION_GOAL = (
+    "If this is a job description page, click its Apply button to open the application form. "
+    "Fill in the fields of the application using only values from the candidate profile. "
+    "Leave a field empty when the profile has no value for it; if such a field is required, request human input. "
+    "When a resume upload field is visible, click its Choose File / Upload button. "
+    "When every field on the current page is filled, click Next. "
+    "Stop when only the final submit remains.")

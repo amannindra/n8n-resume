@@ -92,8 +92,9 @@ def handle_file_dialog(resume_path):
     return None
 
 
-def run(goal, profile, resume_path=None, start_url=None, max_steps=40, model=MODEL, log=print):
-    """Returns {status, reason, steps, history}. status: ready_for_review | waiting_for_human | failed."""
+def run(goal, profile, resume_path=None, start_url=None, max_steps=40, model=MODEL, log=print, cancel=None):
+    """Returns {status, reason, steps, history}.
+    status: ready_for_review | waiting_for_human | failed | cancelled (cancel: threading.Event, checked every step)."""
     vlm, history = OllamaVLM(model), []
     W, H = d.size()
     uploaded = False
@@ -108,6 +109,8 @@ def run(goal, profile, resume_path=None, start_url=None, max_steps=40, model=MOD
         d.key("ctrl+l"); d.type_text(start_url); d.key("Return"); time.sleep(2)
 
     for step in range(1, max_steps + 1):
+        if cancel is not None and cancel.is_set():
+            return done("cancelled", "cancelled by user", step)
         if "Open File" in d.titles():
             if uploaded:
                 d.key("Escape")

@@ -7,14 +7,11 @@ sys.path.insert(0, "/app/tests")
 from sandbox_check import BASE, probe
 
 from agent.controller import run
+from agent.prompts import APPLICATION_GOAL
 from bench.scenarios import PROFILE
 from computer import desktop as d
 
-GOAL = ("Fill in the fields of this job application using only values from the candidate profile. "
-        "Leave a field empty when the profile has no value for it; if such a field is required, request human input. "
-        "When a resume upload field is visible, click its Choose File button. "
-        "When every field on the current page is filled, click Next. "
-        "Stop when only the final submit remains.")
+GOAL = APPLICATION_GOAL
 
 pdf = "/tmp/synthetic_resume.pdf"
 open(pdf, "wb").write(b"%PDF-1.4\n%synthetic test resume\n")

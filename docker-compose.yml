@@ -1,7 +1,9 @@
 services:
   desktop:
     build: ./sandbox
-    ports: ["127.0.0.1:6080:6080"]   # noVNC viewer, localhost only (8080 is taken on this Mac)
+    ports:
+      - "127.0.0.1:6080:6080"   # noVNC viewer, localhost only (8080 is taken on this Mac)
+      - "127.0.0.1:8000:8000"   # task API; n8n reaches it as host.docker.internal:8000
     shm_size: 1g
     mem_limit: 2g
     cap_drop: [ALL]
@@ -16,6 +18,8 @@ services:
       - ./mock_site:/app/mock_site:ro
       - ./computer:/app/computer:ro
       - ./agent:/app/agent:ro
+      - ./api:/app/api:ro
+      - ./config:/app/config:ro
       - ./models:/app/models:ro
       - ./bench:/app/bench:ro
       - ./tests:/app/tests:ro
