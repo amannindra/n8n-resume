@@ -12,9 +12,8 @@ from PIL import Image, ImageChops, ImageOps
 
 from agent.schemas import POINTER_ACTIONS
 from computer import desktop as d
-from models.ollama_client import OllamaVLM
+from models.ollama_client import DEFAULT_MODEL, OllamaVLM
 
-MODEL = "qwen3-vl:4b-instruct"
 BROWSER_UI_PX = 90  # tabs + omnibox; clicking there lets the model navigate away
 SUBMIT_RE = re.compile(r"\b(submit|send)", re.I)
 NEXT_RE = re.compile(r"\b(next|continue|save)", re.I)
@@ -92,10 +91,15 @@ def handle_file_dialog(resume_path):
     return None
 
 
-def run(goal, profile, resume_path=None, start_url=None, max_steps=40, model=MODEL, log=print, cancel=None):
+def run(goal, profile, resume_path=None, start_url=None, max_steps=40, model=DEFAULT_MODEL, log=print, cancel=None):
     """Returns {status, reason, steps, history}.
     status: ready_for_review | waiting_for_human | failed | cancelled (cancel: threading.Event, checked every step)."""
     vlm, history = OllamaVLM(model), []
+    try:
+        vlm.check_model()
+    except RuntimeError as exc:
+        return {"status": "failed", "reason": str(exc), "steps": 0, "history": history}
+    log(f"Using Ollama model {model}")
     W, H = d.size()
     uploaded = False
     entered = set()  # values typed on the current page; stops the model re-typing in a loop

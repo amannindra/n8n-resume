@@ -1,6 +1,6 @@
 """Run the GUI-grounding benchmark against a local Ollama VLM.
 
-  python3 -I bench/run_bench.py --model qwen3.5:2b --res 1024x768 1280x800
+  python3 -I bench/run_bench.py --res 1024x768 1280x800
 Results -> bench/results/<model>__<res>.json ; summarize with bench/summarize.py
 """
 import argparse
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from agent.schemas import POINTER_ACTIONS  # noqa: E402
 from bench.scenarios import PROFILE, SCENARIOS  # noqa: E402
-from models.ollama_client import OllamaVLM  # noqa: E402
+from models.ollama_client import DEFAULT_MODEL, OllamaVLM  # noqa: E402
 
 SCREENS = Path(__file__).resolve().parent / "screens"
 
@@ -109,7 +109,7 @@ def score(s, act, boxes, W, H):
 # ----------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True)
+    ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--res", nargs="+", default=["1024x768", "1280x800"])
     ap.add_argument("--num-ctx", type=int, default=8192)
     ap.add_argument("--scenarios", nargs="*")
