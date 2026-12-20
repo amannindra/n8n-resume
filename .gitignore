@@ -1,8 +1,6 @@
 # secrets / personal data
 .env
 config/candidate_profile.json
-resumes/*
-!resumes/.gitkeep
 # *.pdf
 # browser sessions & sensitive captures
 browser-profile/
