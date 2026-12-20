@@ -27,3 +27,4 @@ client_secret*.json
 
 # Local SWE List exports
 exports/swelist/
+submissions/

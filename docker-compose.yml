@@ -24,6 +24,7 @@ services:
       - ./bench:/app/bench:ro
       - ./tests:/app/tests:ro
       - ./resumes:/files/resumes:ro
+      - ./submissions:/submissions
 
   gmail:
     build: ./gmail
@@ -32,6 +33,7 @@ services:
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     volumes:
       - ./.google:/data
+      - ./submissions:/submissions
     networks: [mail]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

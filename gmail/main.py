@@ -1,5 +1,7 @@
 """Single-user local Gmail and Google Sheets reader. Only the signed-in browser can read messages."""
 import hashlib
+from contextlib import asynccontextmanager
+from datetime import date
 import json
 import re
 import secrets
@@ -16,11 +18,29 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 from oauthlib.oauth2 import OAuth2Error
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+if __package__:
+    from . import tracker
+else:
+    import swelist
+    import tracker
+
+OUTBOX = Path("/submissions")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    stop = threading.Event()
+    worker = threading.Thread(target=sync_loop, args=(stop,), daemon=True)
+    worker.start()
+    yield
+    stop.set()
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 ORIGIN = "http://localhost:8001"
 CALLBACK = ORIGIN + "/auth/google/callback"
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
-SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
+SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets"
 CLIENT = Path("/data/client.json")
 TOKEN = Path("/data/token.json")
@@ -79,19 +99,36 @@ def save(credentials, session_hash, sheet_id=None):
 def home(request: Request):
     data = session(request)
     connect = """<h2>Google Sheets</h2>
-        <p>Authorize read-only access to Gmail and all your spreadsheets.
+        <p>Gmail stays read-only. Google grants permission to view, edit, create and delete all your spreadsheets.
         Choose the same Google account to keep using your current inbox.</p>
         <form method="post" action="/auth/google?sheets=true"><button>Connect Gmail and Google Sheets</button></form>"""
     if data:
         if has_sheets(data):
-            connect = """<h2>Google Sheets</h2>
+            default = TOKEN.with_name("tracker_id")
+            target = data.get("sheet_id") or (default.read_text().strip() if default.is_file() else "")
+            if not re.fullmatch(r"[a-zA-Z0-9_-]+", target):
+                target = ""
+            connect = f"""<h2>Google Sheets</h2>
                 <form method="post" action="/sheets/connect">
-                <label>Spreadsheet link or ID <input name="spreadsheet" required size="55"></label>
+                <label>Spreadsheet link or ID <input name="spreadsheet" value="{target}" required size="55"></label>
                 <button>Connect spreadsheet</button></form>
-                <p>Preview reads A1:E5 on the first visible tab.</p>"""
+                <p>Connecting enables automatic recording of jobs you mark submitted on the Applications tab.</p>"""
             if data.get("sheet_id"):
-                connect += '<p><a href="/sheets/preview">Preview connected spreadsheet</a></p>'
-        return f"""<h1>Gmail connected</h1><p>Read-only access is enabled.</p>
+                connect += f"""<p><a href="/sheets/preview">Preview connected spreadsheet</a></p>
+                <p><a href="https://docs.google.com/spreadsheets/d/{data['sheet_id']}/edit">Open tracker</a></p>
+                <p>Pending submissions: {len(list(OUTBOX.glob("*.json")))}</p>
+                <h3>Log a job you already applied to</h3>
+                <form method="post" action="/sheets/record">
+                <p><label>Date applied <input type="date" name="applied" required></label></p>
+                <p><label>Company <input name="company" required></label></p>
+                <p><label>Role <input name="title" required></label></p>
+                <p><label>Posting link <input type="url" name="job_url" required></label></p>
+                <p><label>Location <input name="location"></label></p>
+                <p><label>Resume file <input name="resume_file"></label></p>
+                <p><label>Projects included <input name="projects"></label></p>
+                <label><input type="checkbox" name="submitted" required>I submitted this application</label>
+                <button>Record submission</button></form>"""
+        return f"""<h1>Gmail connected</h1><p>Gmail access is read-only.</p>
         <p><a href="/gmail/messages">View five recent inbox headers</a></p>
         {connect}
         <form method="post" action="/auth/logout"><button>Disconnect Google account</button></form>"""
@@ -137,7 +174,7 @@ def callback(request: Request, state: str = "", code: str = ""):
     except (OAuth2Error, requests.RequestException, ValueError, Warning):
         raise HTTPException(502, "Google sign-in failed. Check the client settings and retry.")
     if not credentials.refresh_token or not credentials.has_scopes(oauth.oauth2session.scope):
-        raise HTTPException(403, "Grant the requested read permissions and try again.")
+        raise HTTPException(403, "Grant Gmail read and Google Sheets edit permissions and try again.")
     key = secrets.token_urlsafe(32)
     with lock:
         save(credentials, digest(key))
@@ -217,7 +254,10 @@ def read_sheet(request, selected=None):
         credentials = Credentials.from_authorized_user_info(data["credentials"])
         try:
             with AuthorizedSession(credentials) as client:
-                result = get_json(client, f"{SHEETS_API}/{sheet_id}/values/A1:E5")
+                result = get_json(client, f"{SHEETS_API}/{sheet_id}/values/Applications!A1:K5")
+                tracker.check_header(result.get("values", []), tracker.HEADER, "Applications")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
         except GoogleAuthError:
             raise HTTPException(401, "Reconnect Google Sheets at /auth/google.")
         except requests.RequestException as exc:
@@ -243,3 +283,55 @@ def connect_sheet(request: Request, spreadsheet: str = Form(max_length=2048)):
 @app.get("/sheets/preview")
 def preview(request: Request):
     return read_sheet(request)
+
+
+def record_event(data, event):
+    credentials = Credentials.from_authorized_user_info(data["credentials"])
+    with AuthorizedSession(credentials) as client:
+        result = tracker.record(client, data["sheet_id"], event)
+    save(credentials, data["session"], data["sheet_id"])
+    return result
+
+
+def sync_pending():
+    for path in sorted(OUTBOX.glob("*.json")):
+        with lock:
+            if not TOKEN.is_file():
+                return
+            data = json.loads(TOKEN.read_text())
+            if not has_sheets(data) or not data.get("sheet_id"):
+                return
+            if path.is_symlink() or not re.fullmatch(r"[a-f0-9]{12}\.json", path.name):
+                continue
+            record_event(data, json.loads(path.read_text()))
+            path.unlink()
+
+
+def sync_loop(stop):
+    while not stop.wait(30):
+        try:
+            sync_pending()
+        except (OSError, ValueError, KeyError, GoogleAuthError, requests.RequestException) as exc:
+            print(f"Tracker sync pending ({type(exc).__name__}). Check Google access and Applications headers.",
+                  flush=True)
+
+
+@app.post("/sheets/record")
+def manual_submission(request: Request, applied: date = Form(), company: str = Form(),
+                      title: str = Form(), job_url: str = Form(), submitted: bool = Form(),
+                      location: str = Form(""), resume_file: str = Form(""), projects: str = Form("")):
+    require_local_form(request)
+    if not submitted or not company.strip() or not title.strip():
+        raise HTTPException(422, "Confirm submission and specify the company and role.")
+    with lock:
+        data = session(request)
+        if not has_sheets(data) or not data.get("sheet_id"):
+            raise HTTPException(401, "Connect the application tracker first.")
+        job = dict(date_applied=applied.isoformat(), company=company.strip(), title=title.strip(),
+                   job_url=job_url.strip(), location=location, resume_file=resume_file, projects=projects)
+        try:
+            return record_event(data, {"status": "submitted", "job": job})
+        except (GoogleAuthError, requests.RequestException):
+            raise HTTPException(502, "Check Google authorization and spreadsheet edit access.")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))

@@ -31,8 +31,8 @@ def google(session, request, **kwargs):
     elif request.url.startswith(main.API + "/123?"):
         assert "format=metadata" in request.url
         data = {"payload": {"headers": [{"name": "Subject", "value": "Example"}]}}
-    elif request.url == main.SHEETS_API + "/test_ID/values/A1:E5":
-        data = {"range": "Jobs!A1:E5", "values": [["Job"]]}
+    elif request.url == main.SHEETS_API + "/test_ID/values/Applications!A1:K5":
+        data = {"range": "Applications!A1:K5", "values": [main.tracker.HEADER]}
     elif request.url.endswith("/revoke"):
         data = {}
     else:

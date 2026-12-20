@@ -9,6 +9,8 @@ import os
 import queue
 import threading
 import uuid
+from pathlib import Path
+from zoneinfo import ZoneInfo
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
@@ -31,6 +33,20 @@ class Job(BaseModel):
     title: str | None = None
     company: str | None = None
     job_id: str | None = None
+    location: str | None = None
+
+
+class Submission(BaseModel):
+    company: str | None = None
+    title: str | None = None
+    location: str | None = None
+    resume_file: str | None = None
+    projects: str | None = None
+    portal: str | None = None
+
+
+OUTBOX = Path("/submissions")
+submission_lock = threading.Lock()
 
 
 def load_profile() -> dict:
@@ -122,10 +138,19 @@ def cancel(task_id: str):
 
 
 @app.post("/tasks/{task_id}/mark-submitted")
-def mark_submitted(task_id: str):
-    """The human pressed Submit themselves; the agent never does."""
-    t = get(task_id)
-    if t["status"] != "ready_for_review":
-        raise HTTPException(409, f"task is {t['status']}, not ready_for_review")
-    t.update(status="submitted", updated_at=now())
-    return {"task_id": task_id, "status": "submitted"}
+def mark_submitted(task_id: str, details: Submission | None = None):
+    """Call only after the human submits. Queue just the confirmed application fields."""
+    with submission_lock:
+        t = get(task_id)
+        if t["status"] != "ready_for_review":
+            raise HTTPException(409, f"task is {t['status']}, not ready_for_review")
+        job = {**t["job"], **(details.model_dump(exclude_none=True) if details else {})}
+        if not all((job.get(k) or "").strip() for k in ("company", "title")):
+            raise HTTPException(422, "Provide the company and title in the confirmation body.")
+        job["date_applied"] = datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat()
+        pending = OUTBOX / f"{task_id}.json"
+        tmp = pending.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"status": "submitted", "job": job}))
+        tmp.replace(pending)
+        t.update(status="submitted", updated_at=now())
+        return {"task_id": task_id, "status": "submitted", "tracker": "queued"}
