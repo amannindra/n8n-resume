@@ -47,17 +47,35 @@ def parse_digest(raw):
     return jobs
 
 
-def fetch(client, day=None):
+def digests(client, day=None, limit=1):
     query = QUERY
     if day:
         start = int(datetime.combine(day, datetime.min.time(), tzinfo=timezone.utc).timestamp())
         query += f" after:{start - 1} before:{start + 86400}"
-    response = client.get(API, params={"q": query, "maxResults": 1}, timeout=30)
-    response.raise_for_status()
-    matches = response.json().get("messages", [])
-    if not matches:
+    params = {"q": query, "maxResults": min(limit, 500)}
+    while limit:
+        response = client.get(API, params=params, timeout=30)
+        response.raise_for_status()
+        page = response.json()
+        for message in page.get("messages", []):
+            yield read_digest(client, message["id"])
+            limit -= 1
+            if not limit:
+                return
+        if not page.get("nextPageToken"):
+            return
+        params.update(pageToken=page["nextPageToken"], maxResults=min(limit, 500))
+
+
+def fetch(client, day=None):
+    result = next(digests(client, day), None)
+    if result is None:
         raise ValueError("No matching SWE List internship email found.")
-    response = client.get(f"{API}/{matches[0]['id']}", params={"format": "raw"}, timeout=30)
+    return result
+
+
+def read_digest(client, message_id):
+    response = client.get(f"{API}/{message_id}", params={"format": "raw"}, timeout=30)
     response.raise_for_status()
     data = response.json()
     received = datetime.fromtimestamp(int(data["internalDate"]) / 1000, timezone.utc).date()

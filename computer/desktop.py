@@ -1,13 +1,19 @@
 """Thin xdotool/scrot driver for the sandbox display. No model logic here."""
+from contextvars import ContextVar
 import os
 import subprocess
 import tempfile
 
-ENV = {**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":99")}
+_display = ContextVar("display", default=os.environ.get("DISPLAY", ":99"))
+
+
+def select_display(index):
+    """Route every desktop subprocess for this worker to its own X server."""
+    _display.set(f":{99 + index}")
 
 
 def _run(*a):
-    return subprocess.run(a, env=ENV, check=True, capture_output=True).stdout
+    return subprocess.run(a, env={**os.environ, "DISPLAY": _display.get()}, check=True, capture_output=True).stdout
 
 
 def size():

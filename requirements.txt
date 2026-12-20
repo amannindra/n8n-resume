@@ -1,0 +1,5 @@
+pypdf>=5,<8
+python-dotenv>=1,<2
+requests>=2.32,<3
+beautifulsoup4>=4.12,<5
+google-auth-oauthlib>=1.2,<2

@@ -15,7 +15,7 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 
 
 class OllamaVLM:
-    def __init__(self, model: str = DEFAULT_MODEL, num_ctx: int = 8192, think: bool = False, keep_alive: str = "10m"):
+    def __init__(self, model: str = DEFAULT_MODEL, num_ctx: int = int(os.getenv("AGENT_CONTEXT", "8192")), think: bool = False, keep_alive: str = "10m"):
         self.model, self.num_ctx, self.think, self.keep_alive = model, num_ctx, think, keep_alive
         self.schema = action_json_schema()
 

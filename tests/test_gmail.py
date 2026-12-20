@@ -1,4 +1,4 @@
-"""Run with .venv/bin/python -m unittest discover -s tests -p test_gmail.py"""
+"""Run with conda run -n n8n-resume python -m unittest discover -s tests -p test_gmail.py"""
 import json
 import tempfile
 import unittest

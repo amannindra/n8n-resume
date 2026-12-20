@@ -1,0 +1,11 @@
+name: n8n-resume
+dependencies:
+  - python=3.14
+  - pip
+  - pip:
+      - -r requirements.txt
+      - -r gmail/requirements.txt
+      - pydantic>=2,<3
+      - pillow
+      - httpx
+      - playwright

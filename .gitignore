@@ -26,3 +26,7 @@ client_secret*.json
 # Local SWE List exports
 exports/swelist/
 submissions/
+
+# Local application preparation history
+.local/
+*.sqlite3*

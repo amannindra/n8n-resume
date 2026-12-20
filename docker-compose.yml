@@ -1,20 +1,28 @@
 services:
   desktop:
     build: ./sandbox
+    init: true
     ports:
-      - "127.0.0.1:6080:6080"   # noVNC viewer, localhost only (8080 is taken on this Mac)
-      - "127.0.0.1:8000:8000"   # task API; n8n reaches it as host.docker.internal:8000
+      - "127.0.0.1:6080-6084:6080-6084"   # one noVNC viewer per display
+      - "127.0.0.1:8000:8000"   # local application API
     shm_size: 1g
-    mem_limit: 2g
+    tmpfs:
+      - /tmp:mode=1777,size=2g
+    mem_limit: 8g
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
+      BROWSER_WORKERS: ${BROWSER_WORKERS:-5}
+      AGENT_CONTEXT: ${AGENT_CONTEXT:-4096}
+      OMP_THREAD_LIMIT: "1"
+      QUEUE_DIR: /queue
       SCREEN_W: "1280"
       SCREEN_H: "800"
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       PYTHONPATH: /app
     extra_hosts: ["host.docker.internal:host-gateway"]   # host Ollama
     volumes:
+      - ./.local/queue:/queue
       - ./mock_site:/app/mock_site:ro
       - ./computer:/app/computer:ro
       - ./agent:/app/agent:ro
@@ -23,7 +31,7 @@ services:
       - ./models:/app/models:ro
       - ./bench:/app/bench:ro
       - ./tests:/app/tests:ro
-      - ./resumes:/files/resumes:ro
+      - ${RESUME_DIR:-./resumes}:/files/resumes:ro
       - ./submissions:/submissions
 
   gmail:
