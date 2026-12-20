@@ -20,3 +20,10 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+
+# Local Gmail OAuth credentials and tokens
+.google/
+client_secret*.json
+
+# Local SWE List exports
+exports/swelist/

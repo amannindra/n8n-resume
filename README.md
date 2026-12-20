@@ -35,3 +35,74 @@ Start the desktop and verify inference from inside the container.
 docker compose up -d --build
 docker compose exec desktop python3 /app/tests/ollama_check.py
 ```
+
+## Connect one Gmail account
+
+The separate Gmail service only publishes on the local host. Open it in your
+regular browser. The desktop agent and n8n do not receive your mailbox or
+Google credentials. This service is for a trusted, single-user machine.
+
+1. In [Google Cloud](https://console.cloud.google.com/apis/library/gmail.googleapis.com),
+   choose a project and enable Gmail API.
+2. Configure Google Auth Platform branding and audience. For a personal Gmail
+   account, choose External and add your address under Audience → Test users.
+   Add `https://www.googleapis.com/auth/gmail.readonly` under Data Access.
+3. Create a [Web application OAuth client](https://console.cloud.google.com/auth/clients)
+   with authorized redirect URI `http://localhost:8001/auth/google/callback`.
+4. Run `mkdir -p -m 700 .google` from the project root before starting Compose.
+   Save the downloaded client JSON as `.google/client.json` and run
+   `chmod 600 .google/client.json`. Compose defaults to UID and GID 1000.
+   Set LOCAL_UID and LOCAL_GID if your host IDs differ.
+5. Run `docker compose up -d --build gmail`. Open
+   [Connect Gmail](http://localhost:8001/auth/google) and sign in.
+   Use localhost consistently. The browser session expires after 30 days.
+
+The inbox preview fetches five messages' sender, subject and date on demand.
+Google's read-only scope permits reading the full mailbox. The service saves
+tokens in an unencrypted, owner-only local file under `.google/`. Keep the
+directory private. Disconnect Gmail on the sign-in page to delete the local
+token and request revocation. If the session is lost, revoke access in
+[Google Account connections](https://myaccount.google.com/connections).
+External apps in Testing may need fresh consent after seven days.
+
+For offline tests, install `gmail/requirements.txt` and `httpx` in the project
+virtual environment and run
+`.venv/bin/python -m unittest discover -s tests -p test_gmail.py`.
+
+## Connect a Google spreadsheet
+
+Enable the [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com)
+in the same Google Cloud project as Gmail. Add
+`https://www.googleapis.com/auth/spreadsheets.readonly` under Google Auth Platform → Data Access.
+Use the existing web client and callback. Rebuild with `docker compose up -d --build gmail`.
+
+Open [Google sign-in](http://localhost:8001/auth/google) and choose
+**Connect Gmail and Google Sheets**. Approve both read permissions using the
+same account. This single-account app replaces its saved credentials on
+successful sign-in. Existing Gmail-only sessions still work until then.
+
+Paste a spreadsheet URL or ID and click **Connect spreadsheet**. The app
+checks access and saves the ID locally. The [preview](http://localhost:8001/sheets/preview)
+reads A1:E5 of the first visible tab, ignoring any tab selection in the URL.
+Google grants read access to all spreadsheets available to the account.
+No cells are modified and no Gmail data is copied to Sheets.
+
+## Export SWE List internships
+
+After Gmail sign-in, run the script on the host from the project root.
+
+```sh
+.venv/bin/python -m pip install -r gmail/requirements.txt
+.venv/bin/python gmail/swelist.py
+# Or select a specific UTC delivery date
+.venv/bin/python gmail/swelist.py --date 2026-12-19
+```
+
+The script searches Gmail for the latest "New Internships Posted Today" email
+from noreply@swelist.com. It reads the HTML internship rows and checks the count
+against the subject before exporting. Repeated titles are kept in email order.
+It never follows links, marks mail read, or writes to Google Sheets.
+
+Each run replaces that date's CSV and JSON in `exports/swelist/` (override with
+`--output-dir`). The JSON array contains `company`, `title`, and `job_url` for
+each listing. Run it again for each new digest.

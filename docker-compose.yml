@@ -24,3 +24,18 @@ services:
       - ./bench:/app/bench:ro
       - ./tests:/app/tests:ro
       - ./resumes:/files/resumes:ro
+
+  gmail:
+    build: ./gmail
+    ports:
+      - "127.0.0.1:8001:8001"
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    volumes:
+      - ./.google:/data
+    networks: [mail]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+
+networks:
+  mail: {}
