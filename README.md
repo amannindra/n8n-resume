@@ -69,23 +69,34 @@ For offline tests, install `gmail/requirements.txt` and `httpx` in the project
 virtual environment and run
 `.venv/bin/python -m unittest discover -s tests -p test_gmail.py`.
 
-## Connect a Google spreadsheet
+## Record confirmed applications in Google Sheets
 
 Enable the [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com)
-in the same Google Cloud project as Gmail. Add
-`https://www.googleapis.com/auth/spreadsheets.readonly` under Google Auth Platform → Data Access.
-Use the existing web client and callback. Rebuild with `docker compose up -d --build gmail`.
+in the Gmail project. Add `https://www.googleapis.com/auth/spreadsheets` under
+Google Auth Platform → Data Access. The scope grants access to all spreadsheets.
+Gmail remains read-only. Reuse the same OAuth client and redirect URI.
 
-Open [Google sign-in](http://localhost:8001/auth/google) and choose
-**Connect Gmail and Google Sheets**. Approve both read permissions using the
-same account. This single-account app replaces its saved credentials on
-successful sign-in. Existing Gmail-only sessions still work until then.
+Run `mkdir -p -m 700 submissions` before `docker compose up -d --build` on a new
+checkout. Both containers need write access to this private directory.
+Open [Google sign-in](http://localhost:8001/auth/google), choose **Connect Gmail
+and Google Sheets** and grant both permissions. Connect the existing tracker
+using its URL or ID. The app verifies Applications!A1:K1 before saving the ID.
+The optional .google/tracker_id file prefills the ID on this machine.
 
-Paste a spreadsheet URL or ID and click **Connect spreadsheet**. The app
-checks access and saves the ID locally. The [preview](http://localhost:8001/sheets/preview)
-reads A1:E5 of the first visible tab, ignoring any tab selection in the URL.
-Google grants read access to all spreadsheets available to the account.
-No cells are modified and no Gmail data is copied to Sheets.
+- After a successful submission, call `POST /tasks/{task_id}/mark-submitted`
+  on port 8000. Send company and title if absent from the job. Optional fields
+  include location, resume_file, projects and portal. The application date uses
+  the confirmation time in America/Los_Angeles. Only call this after submitting.
+- For jobs submitted outside the agent, use **Record submission** on the
+  Google sign-in page with the actual application date.
+- Confirmed agent records wait in submissions/ until the Google service can
+  sync them. Every 30 seconds it checks the queue and writes to the currently
+  connected tracker. Keep the same account and tracker connected while pending.
+  Check the pending count on the page or use `docker compose logs gmail`.
+- The service skips existing posting URLs after removing UTM parameters,
+  appends new applications with status Under review and verifies the row.
+  Different URLs for one opening may still result in duplicate records.
+  No email digest or ready-for-review task triggers a write.
 
 ## Export SWE List internships
 

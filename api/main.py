@@ -13,7 +13,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, HttpUrl
 
 from agent.controller import run
@@ -138,8 +138,10 @@ def cancel(task_id: str):
 
 
 @app.post("/tasks/{task_id}/mark-submitted")
-def mark_submitted(task_id: str, details: Submission | None = None):
+def mark_submitted(task_id: str, request: Request, details: Submission | None = None):
     """Call only after the human submits. Queue just the confirmed application fields."""
+    if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        raise HTTPException(403, "Use the local task API to confirm submission.")
     with submission_lock:
         t = get(task_id)
         if t["status"] != "ready_for_review":

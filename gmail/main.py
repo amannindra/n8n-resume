@@ -21,7 +21,6 @@ from oauthlib.oauth2 import OAuth2Error
 if __package__:
     from . import tracker
 else:
-    import swelist
     import tracker
 
 OUTBOX = Path("/submissions")

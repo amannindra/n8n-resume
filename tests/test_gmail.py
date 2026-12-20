@@ -103,4 +103,4 @@ class GmailTest(unittest.TestCase):
         self.assertEqual(connect("https://docs.google.com/spreadsheets/d/test_ID/edit#gid=2").status_code, 303)
         self.assertTrue(self.client.get("/auth/status").json()["spreadsheet_connected"])
         self.assertEqual(self.client.get("/gmail/messages").status_code, 200)
-        self.assertEqual(self.client.get("/sheets/preview").json()["values"], [["Job"]])
+        self.assertEqual(self.client.get("/sheets/preview").json()["values"], [main.tracker.HEADER])
