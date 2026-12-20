@@ -3,7 +3,7 @@
 config/candidate_profile.json
 resumes/*
 !resumes/.gitkeep
-*.pdf
+# *.pdf
 # browser sessions & sensitive captures
 browser-profile/
 chrome-profile/
